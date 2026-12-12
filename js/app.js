@@ -1,0 +1,292 @@
+/* Pricing Lab UI. Renders each workflow tab from one computed model of the workspace. */
+(function () {
+  'use strict';
+  const E = window.Engine, D = window.DemoData, C = window.Charts;
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const money = (n, d = 0) => (n == null || !isFinite(n) ? '–' : '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const kmoney = (n) => (Math.abs(n) >= 1e6 ? '$' + (n / 1e6).toFixed(1) + 'M' : Math.abs(n) >= 1e3 ? '$' + Math.round(n / 1e3) + 'K' : '$' + Math.round(n));
+  const pct = (x, d = 0) => (x * 100).toFixed(d) + '%';
+
+  /* ---------- State ---------- */
+  const DEFAULT = {
+    tab: 'diagnose',
+    intake: { ...D.intake },
+    profile: { ...D.modelProfile },
+    econ: { discount: 1, churn: 1, cac: 1, aiCost: 1 },
+    vwTier: 'Pro',
+    feedbackAudience: 'All'
+  };
+  let state = load();
+  function load() {
+    try { const s = JSON.parse(localStorage.getItem('pricing-lab-state')); if (s && s.intake) return { ...DEFAULT, ...s }; } catch (e) { /* storage unavailable */ }
+    return JSON.parse(JSON.stringify(DEFAULT));
+  }
+  function save() { try { localStorage.setItem('pricing-lab-state', JSON.stringify(state)); } catch (e) { /* ignore */ } }
+
+  const compute = (st = state) => window.Model.compute(st, E, D);
+
+  /* ---------- Navigation ---------- */
+  const TABS = [
+    { group: 'Set up', id: 'diagnose', name: 'Diagnose stage' },
+    { id: 'documents', name: 'Documents' },
+    { id: 'competitors', name: 'Competitors' },
+    { group: 'Decide', id: 'model', name: 'Model and metric' },
+    { id: 'wtp', name: 'Willingness to pay' },
+    { id: 'packaging', name: 'Packaging and price' },
+    { id: 'economics', name: 'Tier economics' },
+    { group: 'Research', id: 'discovery', name: 'Discovery' },
+    { id: 'feedback', name: 'Feedback and sentiment' },
+    { group: 'Ship', id: 'messaging', name: 'Value messaging' },
+    { id: 'export', name: 'Executive export' }
+  ];
+  function renderNav() {
+    let html = '';
+    TABS.forEach((t, i) => {
+      if (t.group) html += `<div class="nav-group">${t.group}</div>`;
+      html += `<button class="nav-item ${state.tab === t.id ? 'active' : ''}" data-tab="${t.id}" ${state.tab === t.id ? 'aria-current="page"' : ''}><span class="nav-num">${i + 1}</span>${t.name}</button>`;
+    });
+    $('#nav').innerHTML = html;
+    $('#workspace-name').textContent = `${D.company.name} · ${D.company.product}`;
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tab]');
+    if (b) { state.tab = b.dataset.tab; save(); render(); $('#main').focus(); window.scrollTo(0, 0); }
+  });
+
+  /* ---------- Pages ---------- */
+  const head = (title, lead, right = '') => `<div class="page-head"><div><h1>${title}</h1><p class="lead">${lead}</p></div>${right}</div>`;
+  const statusPill = (s) => ({ confirmed: '<span class="pill good">✓ Confirmed</span>', conflict: '<span class="pill bad">! Conflict</span>', 'single source': '<span class="pill warn">Single source</span>', range: '<span class="pill info">Range</span>', missing: '<span class="pill">Missing</span>' }[s]);
+
+  const pages = {};
+
+  pages.diagnose = (m) => {
+    const i = state.intake;
+    const sel = (key, opts) => `<select data-intake="${key}">${opts.map(([v, l]) => `<option value="${v}" ${String(i[key]) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    const chk = (key, label) => `<label class="toggle"><input type="checkbox" data-intake="${key}" ${i[key] ? 'checked' : ''}> ${label}</label>`;
+    return head('Diagnose the pricing stage', 'Answer a few questions and the tool decides whether this is brand-new pricing or an iteration, which sets the steps, inputs and defaults for everything after it.') +
+      `<div class="grid g2">
+        <div class="card"><h2>Intake</h2><p class="card-sub">${esc(D.company.description)}</p>
+          <div class="grid" style="gap:10px;margin-bottom:14px">
+            ${chk('hasPayingCustomers', 'We have paying customers')}
+            ${chk('newProduct', 'This prices a new product or add-on')}
+            ${chk('metricFits', 'Our current value metric still tracks customer value')}
+            ${chk('aiHeavy', 'AI features carry meaningful compute cost')}
+          </div>
+          <div class="form-grid">
+            <label class="field">Primary goal ${sel('goal', [['launch', 'Launch pricing'], ['raise', 'Raise prices'], ['repackage', 'Repackage tiers'], ['discount', 'Clean up discounting'], ['newMetric', 'Change the value metric']])}</label>
+            <label class="field">Company stage ${sel('companyStage', [['preseed', 'Pre-seed'], ['seed', 'Seed'], ['seriesA', 'Series A'], ['seriesB', 'Series B'], ['growth', 'Series C+'], ['public', 'Public']])}</label>
+            <label class="field">Sales motion ${sel('motion', [['plg', 'Product-led'], ['sales', 'Sales-led'], ['hybrid', 'Hybrid']])}</label>
+            <label class="field">Product stage ${sel('productStage', [['prelaunch', 'Pre-launch / beta'], ['growth', 'Growth'], ['mature', 'Mature']])}</label>
+          </div>
+        </div>
+        <div>
+          <div class="card hero"><div class="kicker">Pricing mode</div><div class="mode">${m.diagnosis.mode.name}</div>
+            <ul class="bullets">${m.diagnosis.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>
+          <div class="card"><h2>What this workspace emphasizes</h2><p class="card-sub">Steps the workflow weights for this mode.</p>
+            <ol style="margin:0;padding-left:20px">${m.diagnosis.emphasis.map((s) => `<li>${s}</li>`).join('')}</ol></div>
+          <div class="card"><h3>Today</h3><p class="muted" style="margin:0">${esc(D.company.currentPricing)}<br>${esc(D.company.goal)}</p></div>
+        </div>
+      </div>`;
+  };
+
+  pages.documents = (m) => head('Documents and triangulation', 'Source documents are parsed into structured inputs, then cross-checked on four questions. Agreement becomes evidence; disagreement goes to a resolve-before-scoring queue.') +
+    `<div class="card"><h2>Triangulation</h2><p class="card-sub">${m.triangulation.filter((q) => q.status === 'conflict').length} conflicts to resolve before model scoring is final.</p>
+      <div class="table-wrap"><table><thead><tr><th>Question</th><th>Status</th><th>Best-supported answer</th><th>Supported by</th><th>Conflicting sources</th></tr></thead><tbody>
+      ${m.triangulation.map((q) => `<tr><td><b>${q.question}</b></td><td>${statusPill(q.status)}</td><td>${q.status === 'range' ? q.support.map((s) => esc(s.value)).join('<br>') : esc(q.answer)}</td><td class="small">${q.support.map((s) => esc(s.doc)).join('<br>')}</td><td class="small">${q.conflicts.map((c) => `${esc(c.doc)}: <i>${esc(c.value)}</i>`).join('<br>') || '–'}</td></tr>`).join('')}
+      </tbody></table></div></div>
+    <div class="grid g3">${D.documents.map((d) => `<div class="card"><div class="kicker">${d.type} · ${d.date}</div><h3>${esc(d.title)}</h3><ul class="bullets small">${d.extracted.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
+    <div class="card"><h2>Try the extractor</h2><p class="card-sub">Paste a pricing page, PRD or persona doc. The demo uses simple pattern matching; the full product uses an LLM with source-linked extraction.</p>
+      <textarea id="paste" placeholder="Example:&#10;Growth plan: $49 per seat per month&#10;- Shared inbox&#10;- AI summaries&#10;Buyer: VP of Customer Support"></textarea>
+      <div style="margin-top:10px"><button class="btn primary" id="extract">Extract</button></div><div id="extract-out" style="margin-top:12px"></div></div>`;
+
+  pages.competitors = (m) => head('Competitive pricing', 'Competitor prices normalized to cost per automated resolution at three customer sizes, each with its source, capture date and confidence.') +
+    `<div class="grid g3">${D.competitors.map((c) => `<div class="card"><div class="kicker">${c.metric}</div><h3>${c.name}</h3>
+      <p class="small" style="margin:0 0 8px">${c.tiers.map((t) => `<b>${t.name}:</b> ${esc(t.price)}`).join('<br>')}</p>
+      <span class="pill ${c.confidence === 'High' ? 'good' : c.confidence === 'Medium' ? 'warn' : 'bad'}">${c.confidence} confidence</span>
+      <p class="small muted" style="margin:8px 0 0">${c.source} · captured ${c.captured}</p></div>`).join('')}</div>
+    <div class="card"><h2>Normalized monthly cost</h2><p class="card-sub">Same workload for every vendor. Lower cost per resolution is not automatically better; see the differentiation map in Value messaging.</p>
+    <div class="table-wrap"><table><thead><tr><th>Vendor</th>${m.benchmark.map((b) => `<th class="num">${b.size.name} · ${b.size.resolutions.toLocaleString()}/mo</th>`).join('')}</tr></thead><tbody>
+    ${m.benchmark[0].rows.map((r, i) => `<tr${r.us ? ' style="background:#f5f9ff"' : ''}><td><b>${esc(r.us ? 'Acme Assist' : r.name)}</b>${r.confidence === 'Low' ? ' <span class="pill bad">estimate</span>' : ''}</td>${m.benchmark.map((b) => `<td class="num">${money(b.rows[i].monthly)}<br><span class="small muted">${money(b.rows[i].perUnit, 2)} / resolution${b.rows[i].us ? ' · ' + b.rows[i].name.match(/\((.*)\)/)[1] : ''}</span></td>`).join('')}</tr>`).join('')}
+    </tbody></table></div></div>`;
+
+  pages.model = (m) => {
+    const p = state.profile;
+    const slider = (k, l) => `<div class="slider-row"><span>${l}</span><input type="range" min="0" max="1" step="0.05" value="${p[k]}" data-profile="${k}"><output>${Math.round(p[k] * 100)}</output></div>`;
+    return head('Pricing model and value metric', 'Every major model is scored against this product\'s profile. Move the sliders to see how the recommendation shifts.') +
+      `<div class="grid g2"><div class="card"><h2>Product profile</h2><p class="card-sub">Set from triangulated docs; adjust if you disagree.</p>
+        ${slider('variableCost', 'Variable cost to serve')}${slider('usageVariance', 'Usage variance across customers')}${slider('outcomeMeasurable', 'Outcome is measurable')}${slider('valuePerUser', 'Value grows with users')}${slider('buyerWantsPredictability', 'Buyer wants predictable bills')}</div>
+        <div class="card hero"><div class="kicker">Recommended model</div><div class="mode">${m.top.name}</div><p style="margin:0 0 6px">Score ${m.top.total} / 100, ahead of ${m.models[1].name} (${m.models[1].total}).</p>
+          <div class="kicker" style="margin-top:12px">Value metric</div><div class="mode" style="font-size:17px">${m.metric.name}</div><p class="small" style="margin:0">${esc(m.metric.evidence)}</p></div></div>
+      <div class="card"><h2>Model scorecard</h2><p class="card-sub">Weights: ${E.CRITERIA.map((c) => `${c.name} ${pct(c.weight)}`).join(' · ')}. Scores 1 to 5.</p><div class="table-wrap"><table><thead><tr><th>Model</th><th class="num">Total</th><th></th>${E.CRITERIA.map((c) => `<th class="num">${c.name}</th>`).join('')}<th>Why it moved</th></tr></thead><tbody>
+      ${m.models.map((r, i) => `<tr><td><b>${r.name}</b>${i === 0 ? ' <span class="pill good">Top</span>' : ''}</td><td class="num"><b>${r.total}</b></td><td style="width:110px"><div class="bar"><span style="width:${r.total}%"></span></div></td>${E.CRITERIA.map((c) => `<td class="num">${r.scores[c.id].toFixed(1)}</td>`).join('')}<td class="small">${r.reasons.map(esc).join(' ') || '–'}</td></tr>`).join('')}
+      </tbody></table></div></div>
+      <div class="card"><h2>Value-metric scorecard</h2><div class="table-wrap"><table><thead><tr><th>Candidate unit</th><th class="num">Score</th><th class="num">Value correlation</th><th class="num">Meterable</th><th class="num">Understandable</th><th class="num">Predictable</th><th>Evidence</th></tr></thead><tbody>
+      ${m.metrics.map((v) => `<tr><td><b>${v.name}</b></td><td class="num"><b>${v.score}</b></td><td class="num">${v.valueCorrelation}</td><td class="num">${v.meterability}</td><td class="num">${v.understandability}</td><td class="num">${v.predictability}</td><td class="small">${esc(v.evidence)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  };
+
+  pages.wtp = (m) => {
+    const v = m.vw[state.vwTier];
+    return head('Willingness to pay', 'Van Westendorp price sensitivity by tier. Prices are annual, per account.', `<div class="seg">${D.tiers.map((t) => `<button data-vw="${t.name}" class="${state.vwTier === t.name ? 'on' : ''}">${t.name}</button>`).join('')}</div>`) +
+      `<div class="grid g4">
+        <div class="stat"><div class="label">Point of marginal cheapness</div><div class="value">${money(v.pmc)}</div><div class="note">Floor of the acceptable range</div></div>
+        <div class="stat"><div class="label">Optimal price point</div><div class="value">${money(v.opp)}</div><div class="note">Fewest reject as too cheap or too expensive</div></div>
+        <div class="stat"><div class="label">Indifference price point</div><div class="value">${money(v.ipp)}</div><div class="note">Equal share call it cheap and expensive</div></div>
+        <div class="stat"><div class="label">Point of marginal expensiveness</div><div class="value">${money(v.pme)}</div><div class="note">Ceiling of the acceptable range</div></div></div>
+      <div class="card" style="margin-top:16px"><h2>${state.vwTier}: price sensitivity curves</h2><p class="card-sub">n = ${v.n} ICP respondents. Hover for the share of respondents at each price.</p><div id="vw-chart"></div></div>
+      <div class="card"><h3>Survey template</h3><ol class="small" style="margin:0;padding-left:18px"><li>At what price would ${D.company.product} be so cheap you would doubt its quality?</li><li>At what price would it be a bargain?</li><li>At what price would it start to feel expensive, but you would still consider it?</li><li>At what price would it be too expensive to consider?</li></ol><p class="small muted" style="margin:8px 0 0">Recommended sample: 50 to 150 respondents per segment. Gabor-Granger and value-anchored variants are available in the full product.</p></div>`;
+  };
+
+  pages.packaging = (m) => {
+    const lo = 0, scaleFor = (p) => { const hi = Math.max(p.wtp[1], p.competitorBand[1], p.valueTarget, p.costFloor) * 1.1; return (x) => ((x - lo) / (hi - lo)) * 100; };
+    return head('Packaging and price points', 'Each tier shows the value-based target, cost floor, competitor band and willingness-to-pay range on one scale, with the recommended price.') +
+      `<div class="grid g3">${m.prices.map((p, i) => { const t = D.tiers[i], S = scaleFor(p); return `<div class="card">
+        <div class="kicker">${p.position}</div><h2>${p.name}</h2>
+        <div style="font-size:24px;font-weight:700">${money(p.recommended)}<span class="small muted" style="font-weight:400"> / year recommended</span></div>
+        <p class="small muted" style="margin:2px 0 6px">Listed as ${money(t.platformFee)}/mo platform fee, ${t.included.toLocaleString()} resolutions included, then ${money(t.overage, 2)} each.</p>
+        <div class="scale" aria-label="Price scale for ${p.name}">
+          <div class="track"></div>
+          <div class="band wtp" style="left:${S(p.wtp[0])}%;width:${S(p.wtp[1]) - S(p.wtp[0])}%" title="WTP range"></div>
+          <div class="band comp" style="left:${S(p.competitorBand[0])}%;width:${S(p.competitorBand[1]) - S(p.competitorBand[0])}%" title="Competitor band"></div>
+          <div class="mark floor" style="left:${S(p.costFloor)}%" title="Cost floor"></div>
+          <div class="mark value" style="left:${S(p.valueTarget)}%" title="Value target"></div>
+          <div class="mark rec" style="left:${S(p.recommended)}%"></div>
+          <div class="rec-label" style="left:${S(p.recommended)}%">${kmoney(p.recommended)}</div>
+        </div>
+        <table class="small" style="margin-top:14px"><tbody>
+          <tr><td>Value target (${pct(t.valueShare)} of ${kmoney(t.differentiatedValue)})</td><td class="num">${money(p.valueTarget)}</td></tr>
+          <tr><td>Cost floor (${pct(t.targetMargin)} margin)</td><td class="num">${money(p.costFloor)}</td></tr>
+          <tr><td>Competitor band</td><td class="num">${kmoney(p.competitorBand[0])} to ${kmoney(p.competitorBand[1])}</td></tr>
+          <tr><td>WTP range</td><td class="num">${kmoney(p.wtp[0])} to ${kmoney(p.wtp[1])}</td></tr>
+          <tr><td>Price to value</td><td class="num">${pct(p.priceToValue, 1)}</td></tr></tbody></table>
+        ${p.notes.map((n) => `<p class="flag">! ${esc(n)}</p>`).join('')}</div>`; }).join('')}</div>
+      <div class="legend" style="margin:-6px 0 16px"><span><i style="background:rgba(37,125,224,.4);height:8px"></i>WTP range</span><span><i style="background:rgba(244,114,48,.45);height:8px"></i>Competitor band</span><span><i style="background:var(--critical)"></i>Cost floor</span><span><i style="background:var(--series-3)"></i>Value target</span><span><i style="background:#191919"></i>Recommended</span></div>
+      <div class="card"><h2>Feature-to-tier matrix</h2><div class="table-wrap"><table><thead><tr><th>Feature</th>${D.tiers.map((t) => `<th>${t.name}</th>`).join('')}<th>Fence rationale</th></tr></thead><tbody>
+      ${D.packaging.features.map((f, i) => { const fence = D.packaging.fences.find((x) => x.feature === f); return `<tr><td>${f}</td>${D.tiers.map((t) => { const v = D.packaging.matrix[t.name][i]; return `<td>${v === true ? '<span class="check">✓</span>' : v === false ? '<span class="cross">–</span>' : v}</td>`; }).join('')}<td class="small">${fence ? (fence.rationale ? esc(fence.rationale) : '<span class="flag">! No rationale: why is this fenced?</span>') : ''}</td></tr>`; }).join('')}
+      </tbody></table></div></div>`;
+  };
+
+  pages.economics = (m) => {
+    const e = state.econ;
+    const sl = (k, l) => `<div class="slider-row"><span>${l}</span><input type="range" min="0.5" max="1.5" step="0.05" value="${e[k]}" data-econ="${k}"><output>${Math.round(e[k] * 100)}%</output></div>`;
+    const last = (k) => m.scenarios[k][35];
+    return head('Unit economics by tier', 'Whether each tier makes money once the cost to acquire and serve its customers is counted. Thresholds: CAC payback under 18 months, LTV to CAC above 3, gross margin above 60%.') +
+      `<div class="grid g2"><div class="card"><h2>Sensitivity</h2><p class="card-sub">Multipliers on the base assumptions; 100% is the plan.</p>${sl('discount', 'Discount depth')}${sl('churn', 'Churn')}${sl('cac', 'Customer acquisition cost')}${sl('aiCost', 'AI inference cost')}</div>
+      <div class="grid g3" style="align-content:start">${['Conservative', 'Base', 'Aggressive'].map((k) => `<div class="stat"><div class="label">${k}: month-36 ARR</div><div class="value">${kmoney(last(k).arr)}</div><div class="note">Gross margin ${pct(last(k).grossMargin)}</div></div>`).join('')}</div></div>
+      <div class="card"><h2>Tier economics</h2><div class="table-wrap"><table><thead><tr><th>Tier</th><th class="num">Net revenue / acct / yr</th><th class="num">Gross margin</th><th class="num">CAC</th><th class="num">CAC payback (mo)</th><th class="num">LTV</th><th class="num">LTV : CAC</th><th>Status</th><th>Suggested fix</th></tr></thead><tbody>
+      ${m.economics.map((t) => `<tr><td><b>${t.name}</b></td><td class="num">${money(t.revenue)}</td><td class="num">${pct(t.grossMargin)}</td><td class="num">${money(t.cac)}</td><td class="num">${t.payback}</td><td class="num">${money(t.ltv)}</td><td class="num">${t.ltvCac}</td><td>${t.healthy ? '<span class="pill good">✓ Healthy</span>' : `<span class="pill bad">! ${t.flags.length} flag${t.flags.length > 1 ? 's' : ''}</span><div class="flag">${t.flags.map(esc).join('<br>')}</div>`}</td><td class="small">${t.fixes.map(esc).join('<br>') || '–'}</td></tr>`).join('')}
+      </tbody></table></div></div>
+      <div class="card"><h2>ARR over 36 months</h2><p class="card-sub">New-customer revenue under the proposed tiers. Conservative: 25% fewer new accounts, 30% higher churn, deeper discounts.</p><div id="scen-chart"></div></div>
+      <div class="card"><h2>Migration impact on the existing base</h2><p class="card-sub">${kmoney(m.atRisk)} of ARR sits in segments whose bill rises more than 5%.</p><div class="table-wrap"><table><thead><tr><th>Segment</th><th class="num">Accounts</th><th class="num">Current ARR</th><th class="num">Bill change</th><th>Plan</th></tr></thead><tbody>
+      ${m.impact.map((i) => `<tr><td><b>${i.segment}</b></td><td class="num">${i.accounts}</td><td class="num">${kmoney(i.arr)}</td><td class="num">${i.change > 0 ? '+' : ''}${pct(i.change)}</td><td class="small">${esc(i.note)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  };
+
+  pages.discovery = (m) => head('Discovery research', 'Behavioral evidence, buyer budgets, tested hypotheses and a bang-for-buck ranking of built and proposed features.') +
+    `<div class="card"><h2>Bang for buck: value vs. effort</h2><p class="card-sub">Value blends MaxDiff importance (45%), adoption (30%) and price impact (25%). Effort is build size for proposed features (S=1, M=2, L=4, XL=8) or upkeep for built ones, plus run cost. Hover a point for detail.</p>
+      <div id="bfb-chart"></div><div class="legend"><span><i class="dot" style="background:#257de0"></i>Built</span><span><i class="dot" style="background:#f47230"></i>Proposed</span></div></div>
+    <div class="card"><h2>Feature ranking</h2><div class="table-wrap"><table><thead><tr><th>Feature</th><th>Status</th><th class="num">Importance</th><th class="num">Adoption</th><th class="num">Price impact</th><th>Effort</th><th class="num">Value</th><th class="num">Value per effort</th><th>Action</th><th>Packaging move</th></tr></thead><tbody>
+    ${m.features.map((f) => `<tr><td><b>${f.name}</b></td><td>${f.status === 'built' ? 'Built' : 'Proposed'}</td><td class="num">${f.importance}</td><td class="num">${pct(f.adoption)}</td><td class="num">${f.priceImpact}</td><td>${f.status === 'built' ? 'Upkeep' : f.effort}</td><td class="num">${f.value}</td><td class="num"><b>${f.ratio}</b></td><td><span class="pill ${f.group === 'Build or promote now' ? 'good' : f.group === 'Strategic bet' ? 'info' : f.group === 'Deprioritize' ? 'bad' : ''}">${f.group}</span></td><td class="small">${f.packaging || '–'}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="grid g2">
+      <div class="card"><h2>Usage-to-value</h2><p class="card-sub">Which usage predicts retention and expansion (from product analytics).</p>${D.valueMetrics.map((v) => `<div class="slider-row" style="grid-template-columns:170px 1fr 48px"><span>${v.name}</span><div class="bar"><span style="width:${v.valueCorrelation * 100}%"></span></div><output>${v.valueCorrelation}</output></div>`).join('')}<p class="small muted">Correlation of each unit with 12-month net revenue retention.</p></div>
+      <div class="card"><h2>Discovery interview guide</h2><p class="card-sub">Mode: ${m.diagnosis.mode.name}. Answers are coded into value drivers, objections and WTP signals.</p><ol class="small" style="margin:0;padding-left:18px">${D.interviewGuide.map((q) => `<li>${esc(q)}</li>`).join('')}</ol></div></div>
+    <div class="card"><h2>Budget and procurement map</h2><div class="table-wrap"><table><thead><tr><th>Segment</th><th>Budget owner</th><th>Budget line</th><th>Approval threshold</th><th>Timing</th><th>Price check</th></tr></thead><tbody>${D.budgetMap.map((b) => `<tr><td><b>${b.segment}</b></td><td>${b.owner}</td><td>${b.line}</td><td>${b.threshold}</td><td>${b.timing}</td><td class="small">${esc(b.check)}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="card"><h2>Hypothesis tracker</h2><div class="table-wrap"><table><thead><tr><th>Hypothesis</th><th>Confidence</th><th>Status</th><th>Evidence</th><th>Owner</th></tr></thead><tbody>${D.hypotheses.map((h) => `<tr><td>${esc(h.text)}</td><td>${h.confidence}</td><td><span class="pill ${h.status === 'Supported' ? 'good' : h.status === 'Rejected' ? 'bad' : 'warn'}">${h.status}</span></td><td class="small">${esc(h.evidence)}</td><td>${h.owner}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="card"><h2>Synthetic buyer panel</h2><p class="muted" style="margin:0">Connects to the GTM Simulator to run draft price points and messages against synthetic personas built from the persona docs, so real surveys go to two or three finalists. Synthetic results are always labeled and never count as WTP evidence.</p></div>`;
+
+  pages.feedback = (m) => {
+    const s = m.sentiment;
+    const auds = ['All', ...s.audiences.map((a) => a.audience)];
+    const items = s.items.filter((i) => state.feedbackAudience === 'All' || i.audience === state.feedbackAudience);
+    return head('Feedback and sentiment', 'Pricing reactions from internal stakeholders, prospects, CAB members and customers, pulled from Gong, Granola, Slack and surveys, scored from negative to positive.') +
+      `${s.gaps.length ? `<div class="notice"><b>Audience gaps.</b> ${s.gaps.map(esc).join(' ')}</div>` : ''}
+      <div class="card"><h2>Sentiment by audience</h2><p class="card-sub">Average score per mention. Hover for counts; small samples are labeled.</p><div id="sent-chart"></div></div>
+      <div class="card"><h2>Themes</h2><div class="table-wrap"><table><thead><tr><th>Topic</th><th class="num">Mentions</th><th class="num">Avg sentiment</th><th>Representative quote</th></tr></thead><tbody>
+      ${s.byTopic.sort((a, b) => b.n - a.n).map((t) => `<tr><td><b>${t.topic}</b></td><td class="num">${t.n}</td><td class="num" style="color:${t.avg < 0 ? '#a32223' : '#1f5fbf'}">${t.avg > 0 ? '+' : ''}${t.avg.toFixed(2)}</td><td><div class="quote">"${esc(t.quote)}"<span class="src">${esc(t.quoteSource)}</span></div></td></tr>`).join('')}</tbody></table></div></div>
+      <div class="card"><div class="page-head" style="margin-bottom:8px"><h2>All mentions</h2><select id="aud-filter">${auds.map((a) => `<option ${a === state.feedbackAudience ? 'selected' : ''}>${a}</option>`).join('')}</select></div>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Audience</th><th>Source</th><th>Quote</th><th>Sentiment</th><th>Topics</th></tr></thead><tbody>
+      ${items.map((i) => `<tr><td class="small">${i.date}</td><td class="small">${esc(i.audience)}</td><td class="small">${esc(i.source)}</td><td>"${esc(i.text)}"<div class="small muted">${esc(i.speaker)}</div></td><td><span class="pill ${i.label === 'Positive' ? 'info' : i.label === 'Negative' ? 'bad' : ''}">${i.label} ${i.score > 0 ? '+' : ''}${i.score}</span></td><td class="small">${i.topics.join(', ')}</td></tr>`).join('')}</tbody></table></div></div>
+      <div class="card"><h3>Internal pulse survey</h3><p class="small muted" style="margin:0">Sent to named stakeholders on each draft recommendation: "How confident are you selling (or approving) this pricing?" (1 to 5) and "What will customers push back on first?"</p></div>`;
+  };
+
+  pages.messaging = (m) => {
+    const mp = m.messaging;
+    const cell = (v) => ({ unique: '<span class="pill good">Unique</span>', parity: '<span class="pill">Parity</span>', behind: '<span class="pill bad">Behind</span>' }[v]);
+    return head('Value-based messaging', 'Price explained as a share of the value delivered, with differentiation framed around what only this product does.') +
+      `<div class="card hero"><div class="kicker">Headline</div><div class="mode">${esc(mp.headline)}</div><p class="small" style="margin:0">Typical mid-size customer value: ${money(m.totalValue)} a year. Pro at ${money(m.prices[1].recommended)} is ${pct(m.prices[1].recommended / m.totalValue)} of that.</p></div>
+      <div class="card"><h2>Value drivers</h2><div class="table-wrap"><table><thead><tr><th>Driver</th><th>Category</th><th>Persona</th><th class="num">Annual value</th><th>Formula</th><th>Claim</th></tr></thead><tbody>${D.valueDrivers.map((d) => `<tr><td><b>${d.name}</b></td><td>${d.category}</td><td>${d.persona}</td><td class="num">${money(d.annualValue)}</td><td class="small"><code>${esc(d.formula)}</code></td><td class="small">${esc(d.claim)}</td></tr>`).join('')}</tbody></table></div></div>
+      <div class="card"><h2>Differentiation map</h2><p class="card-sub">Only value the alternative cannot deliver counts toward the price justification.</p><div class="table-wrap"><table><thead><tr><th>Value driver</th>${D.competitors.map((c) => `<th>vs ${c.name}</th>`).join('')}</tr></thead><tbody>
+      ${D.valueDrivers.map((d) => `<tr><td><b>${d.name}</b></td>${D.competitors.map((c) => `<td>${cell(d.uniqueVs[c.name])}</td>`).join('')}</tr>`).join('')}
+      <tr><td><b>Differentiated value</b></td>${D.competitors.map((c) => `<td><b>${money(E.differentiatedValue(D.valueDrivers, c.name))}</b></td>`).join('')}</tr></tbody></table></div></div>
+      <div class="grid g3">${mp.battlecards.map((b) => `<div class="card"><div class="kicker">Pricing battlecard</div><h3>vs ${b.competitor}</h3><p class="small"><b>Win on</b></p><ul class="bullets small">${b.winOn.map((w) => `<li>${esc(w)}</li>`).join('') || '<li>–</li>'}</ul>${b.neutralize.length ? `<p class="small"><b>Neutralize</b></p><ul class="bullets small">${b.neutralize.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}<p class="small"><b>Price response:</b> ${esc(b.priceResponse)}</p></div>`).join('')}</div>
+      <div class="grid g2"><div class="card"><h2>Pricing-page copy</h2>${mp.pageCopy.map((p) => `<p style="margin:0 0 10px"><b>${p.tier}.</b> ${esc(p.line)}<br><span class="small muted">${esc(p.proof)}</span></p>`).join('')}</div>
+      <div class="card"><h2>Objection library</h2>${mp.objections.map((o) => `<p style="margin:0 0 10px"><b>"${esc(o.objection)}"</b><br><span class="small">${esc(o.response)}</span></p>`).join('')}</div></div>`;
+  };
+
+  pages.export = (m) => {
+    const sheets = window.Exporter.sheetList(m);
+    return head('Executive export', 'One workbook a CFO, CRO or CEO can read in five minutes and audit in thirty. The first sheet answers what to charge, why, and what happens; every later sheet is the evidence.', `<button class="btn primary" id="download">Download .xlsx</button>`) +
+      `<div class="grid g2"><div class="card"><h2>Executive summary preview</h2><table><tbody>
+        <tr><td class="muted">Decision requested</td><td><b>Approve ${esc(m.top.name.toLowerCase())} pricing on ${esc(m.metric.name.toLowerCase())}</b></td></tr>
+        <tr><td class="muted">Pricing mode</td><td>${m.diagnosis.mode.name}</td></tr>
+        <tr><td class="muted">Model and metric</td><td>${m.top.name} · ${m.metric.name}</td></tr>
+        ${m.prices.map((p) => `<tr><td class="muted">${p.name}</td><td>${money(p.recommended)} / yr · ${p.position}</td></tr>`).join('')}
+        <tr><td class="muted">Month-36 ARR (base)</td><td>${kmoney(m.scenarios.Base[35].arr)}</td></tr>
+        <tr><td class="muted">Top risks</td><td><ol style="margin:0;padding-left:18px">${m.risks.slice(0, 3).map((r) => `<li class="small">${esc(r)}</li>`).join('')}</ol></td></tr></tbody></table></div>
+        <div class="card"><h2>Sheets in the workbook</h2><ul class="clean sheet-list">${sheets.map((s, i) => `<li><span>${i + 1}. ${s.name}</span><span class="small muted">${s.audience}</span></li>`).join('')}</ul>
+        <p class="small muted" style="margin-top:10px">Scenarios keeps live formulas with shaded input cells. Every figure is traceable in the evidence log; low-confidence inputs are shaded amber.</p></div></div>`;
+  };
+
+  /* ---------- After-render hooks (charts and inputs) ---------- */
+  function afterRender(m) {
+    document.querySelectorAll('[data-intake]').forEach((n) => n.addEventListener('change', () => {
+      state.intake[n.dataset.intake] = n.type === 'checkbox' ? n.checked : n.value; save(); render();
+    }));
+    document.querySelectorAll('[data-profile]').forEach((n) => n.addEventListener('change', () => { state.profile[n.dataset.profile] = +n.value; save(); render(); }));
+    document.querySelectorAll('[data-profile],[data-econ]').forEach((n) => n.addEventListener('input', () => { n.nextElementSibling.textContent = n.dataset.econ ? Math.round(n.value * 100) + '%' : Math.round(n.value * 100); }));
+    document.querySelectorAll('[data-econ]').forEach((n) => n.addEventListener('change', () => { state.econ[n.dataset.econ] = +n.value; save(); render(); }));
+    document.querySelectorAll('[data-vw]').forEach((n) => n.addEventListener('click', () => { state.vwTier = n.dataset.vw; save(); render(); }));
+    const af = $('#aud-filter'); if (af) af.addEventListener('change', () => { state.feedbackAudience = af.value; save(); render(); });
+    const ex = $('#extract'); if (ex) ex.addEventListener('click', () => {
+      const r = E.extractFromText($('#paste').value);
+      $('#extract-out').innerHTML = `<div class="grid g3"><div><h3>Prices</h3>${r.prices.map((p) => `<div>${money(p.amount, 2)} per ${esc(p.unit)}</div>`).join('') || '<span class="muted">None found</span>'}</div><div><h3>Features</h3>${r.features.map((f) => `<div>${esc(f)}</div>`).join('') || '<span class="muted">None found</span>'}</div><div><h3>Roles</h3>${r.personas.map((f) => `<div>${esc(f)}</div>`).join('') || '<span class="muted">None found</span>'}</div></div>`;
+    });
+    const dl = $('#download'); if (dl) dl.addEventListener('click', () => window.Exporter.download(m));
+
+    const vwEl = $('#vw-chart');
+    if (vwEl) {
+      const v = m.vw[state.vwTier];
+      const pick = (k) => v.grid.map((g) => ({ x: g.price, y: g[k] }));
+      C.lineChart(vwEl, [
+        { name: 'Too cheap', points: pick('tooCheap'), color: '#257de0', dash: '5 3' },
+        { name: 'Bargain', points: pick('cheap'), color: '#257de0' },
+        { name: 'Getting expensive', points: pick('expensive'), color: '#f47230' },
+        { name: 'Too expensive', points: pick('tooExpensive'), color: '#f47230', dash: '5 3' }
+      ], { yMin: 0, yMax: 1, yFmt: (y) => Math.round(y * 100) + '%', xFmt: (x) => kmoney(x), xTitle: 'Annual price per account', label: 'Van Westendorp curves',
+        markers: [{ x: v.opp, label: 'OPP ' + kmoney(v.opp) }, { x: v.ipp, label: 'IPP ' + kmoney(v.ipp), row: 1 }] });
+    }
+    const sc = $('#scen-chart');
+    if (sc) {
+      const cols = { Conservative: '#f47230', Base: '#257de0', Aggressive: '#00b894' };
+      C.lineChart(sc, Object.keys(cols).map((k) => ({ name: k, color: cols[k], points: m.scenarios[k].map((r) => ({ x: r.month, y: r.arr })) })),
+        { xMin: 1, xMax: 36, yFmt: kmoney, xFmt: (x) => 'Month ' + x, xTitle: 'Months after launch', label: 'ARR scenarios' });
+    }
+    const bf = $('#bfb-chart');
+    if (bf) {
+      C.quadrant(bf, m.features.map((f) => ({ x: f.effortPoints, y: f.value, label: f.name, color: f.status === 'built' ? '#257de0' : '#f47230', labelOn: f.value >= 50 || f.effortPoints >= 6,
+        tip: `<b>${esc(f.name)}</b> (${f.status})<br>Value ${f.value} · Effort ${f.effortPoints}<br>${f.group}${f.packaging ? '<br>' + f.packaging : ''}` })),
+      { xCut: E.BFB.effortCut, yCut: E.BFB.valueCut, xMax: 10, yMax: 100, xTitle: 'Effort (build size or upkeep, plus run cost)', yTitle: 'Value score', label: 'Value versus effort by feature' });
+    }
+    const se = $('#sent-chart');
+    if (se) C.diverging(se, m.sentiment.audiences.map((a) => ({ label: a.audience + (a.smallSample ? ' *' : ''), value: a.avg, note: `${a.n} mentions: ${a.positive} positive, ${a.negative} negative${a.smallSample ? '<br>* Small sample' : ''}` })));
+  }
+
+  function render() {
+    renderNav();
+    const m = compute();
+    $('#main').innerHTML = pages[state.tab](m);
+    afterRender(m);
+  }
+
+  window.PricingLab = { compute, get state() { return state; } };
+  render();
+})();

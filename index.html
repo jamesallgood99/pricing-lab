@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pricing Lab: pricing discovery for product marketers</title>
+  <meta name="description" content="Diagnose your pricing stage, triangulate a model from your docs and competitors, set value-based price points, and export an executive-ready workbook.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">$</div>
+        <div>
+          <div class="brand-name">Pricing Lab</div>
+          <div class="brand-sub" id="workspace-name"></div>
+        </div>
+      </div>
+      <nav id="nav" aria-label="Workflow"></nav>
+      <div class="sidebar-foot">Demo workspace. All companies, people and figures are fictional.</div>
+    </aside>
+    <main id="main" tabindex="-1"></main>
+  </div>
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
