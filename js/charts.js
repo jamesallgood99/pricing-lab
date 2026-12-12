@@ -2,7 +2,10 @@
 (function (root) {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
-  const COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600'];
+    // Colors come from the GTM design tokens so light and dark mode both work.
+  const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
+  const color = (n) => cssVar(n) || ({ a: '#2e6be6', b: '#11a07a', c: '#7b5cf0', d: '#d0612f', ink: '#17233a', neg: '#c23b3b' })[n];
+  const COLORS = ['a', 'd', 'b', 'c'];
 
   function el(tag, attrs, parent) {
     const n = document.createElementNS(NS, tag);
@@ -50,16 +53,16 @@
     el('line', { x1: m.l, x2: W - m.r, y1: Y(yMin), y2: Y(yMin), class: 'axis' }, svg);
     if (o.xTitle) el('text', { x: (m.l + W - m.r) / 2, y: H - 4, 'text-anchor': 'middle' }, svg).textContent = o.xTitle;
     (o.markers || []).forEach((mk) => {
-      el('line', { x1: X(mk.x), x2: X(mk.x), y1: m.t, y2: H - m.b, stroke: '#191919', 'stroke-width': 1, 'stroke-dasharray': '3 3', opacity: 0.55 }, svg);
-      el('text', { x: X(mk.x) + 4, y: m.t + 10 + (mk.row || 0) * 13, fill: '#191919', style: 'fill:#191919;font-weight:600' }, svg).textContent = mk.label;
+      el('line', { x1: X(mk.x), x2: X(mk.x), y1: m.t, y2: H - m.b, stroke: color('ink'), 'stroke-width': 1, 'stroke-dasharray': '3 3', opacity: 0.55 }, svg);
+      el('text', { x: X(mk.x) + 4, y: m.t + 10 + (mk.row || 0) * 13, class: 'ink', style: 'font-weight:600' }, svg).textContent = mk.label;
     });
     series.forEach((s, i) => {
       const d = s.points.map((p, j) => `${j ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
-      el('path', { d, fill: 'none', stroke: s.color || COLORS[i], 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-dasharray': s.dash || '' }, svg);
+      el('path', { d, fill: 'none', stroke: s.color || color(COLORS[i]), 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-dasharray': s.dash || '' }, svg);
     });
     // Crosshair
-    const cross = el('line', { y1: m.t, y2: H - m.b, stroke: '#80858f', 'stroke-width': 1, visibility: 'hidden' }, svg);
-    const dots = series.map((s, i) => el('circle', { r: 4, fill: s.color || COLORS[i], stroke: '#fff', 'stroke-width': 2, visibility: 'hidden' }, svg));
+    const cross = el('line', { y1: m.t, y2: H - m.b, stroke: color('ink-3'), 'stroke-width': 1, visibility: 'hidden' }, svg);
+    const dots = series.map((s, i) => el('circle', { r: 4, fill: s.color || color(COLORS[i]), stroke: color('panel'), 'stroke-width': 2, visibility: 'hidden' }, svg));
     const hit = el('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: 'transparent' }, svg);
     hit.addEventListener('mousemove', (e) => {
       const r = svg.getBoundingClientRect();
@@ -75,7 +78,7 @@
     });
     hit.addEventListener('mouseleave', () => { hideTip(); cross.setAttribute('visibility', 'hidden'); dots.forEach((d) => d.setAttribute('visibility', 'hidden')); });
     container.appendChild(svg);
-    container.appendChild(legend(series.map((s, i) => ({ name: s.name, color: s.color || COLORS[i], dash: s.dash }))));
+    container.appendChild(legend(series.map((s, i) => ({ name: s.name, color: s.color || color(COLORS[i]), dash: s.dash }))));
   }
 
   function legend(items, dot) {
@@ -102,10 +105,10 @@
     });
     niceTicks(0, xMax).forEach((t) => { el('text', { x: X(t), y: H - m.b + 16, 'text-anchor': 'middle' }, svg).textContent = t; });
     el('line', { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), class: 'axis' }, svg);
-    el('line', { x1: X(o.xCut), x2: X(o.xCut), y1: m.t, y2: H - m.b, stroke: '#80858f', 'stroke-dasharray': '4 4' }, svg);
-    el('line', { x1: m.l, x2: W - m.r, y1: Y(o.yCut), y2: Y(o.yCut), stroke: '#80858f', 'stroke-dasharray': '4 4' }, svg);
+    el('line', { x1: X(o.xCut), x2: X(o.xCut), y1: m.t, y2: H - m.b, stroke: color('ink-3'), 'stroke-dasharray': '4 4' }, svg);
+    el('line', { x1: m.l, x2: W - m.r, y1: Y(o.yCut), y2: Y(o.yCut), stroke: color('ink-3'), 'stroke-dasharray': '4 4' }, svg);
     const q = [['Build or promote now', m.l + 6, m.t - 6, 'start'], ['Strategic bet', W - m.r - 6, m.t - 6, 'end'], ['Quick extra', m.l + 6, H - m.b - 6, 'start'], ['Deprioritize', W - m.r - 6, H - m.b - 6, 'end']];
-    q.forEach(([t, x, y, a]) => { el('text', { x, y, 'text-anchor': a, style: 'font-weight:600;fill:#555a63' }, svg).textContent = t; });
+    q.forEach(([t, x, y, a]) => { el('text', { x, y, 'text-anchor': a, style: 'font-weight:600' }, svg).textContent = t; });
     el('text', { x: (m.l + W - m.r) / 2, y: H - 6, 'text-anchor': 'middle' }, svg).textContent = o.xTitle || '';
     const yt = el('text', { x: 14, y: (m.t + H - m.b) / 2, 'text-anchor': 'middle', transform: `rotate(-90 14 ${(m.t + H - m.b) / 2})` }, svg); yt.textContent = o.yTitle || '';
     // Direct labels with simple collision avoidance: skip a label that would overlap one already placed.
@@ -115,10 +118,10 @@
       const w = p.label.length * 6.2, x0 = right ? X(p.x) - 9 - w : X(p.x) + 9, y0 = Y(p.y) - 6;
       const box = { x0, x1: x0 + w, y0, y1: y0 + 12 };
       const hit = placed.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 + 2 && box.y1 > b.y0 - 2);
-      if (!hit) { placed.push(box); el('text', { x: right ? X(p.x) - 9 : X(p.x) + 9, y: Y(p.y) + 4, 'text-anchor': right ? 'end' : 'start', style: 'fill:#191919' }, svg).textContent = p.label; }
+      if (!hit) { placed.push(box); el('text', { x: right ? X(p.x) - 9 : X(p.x) + 9, y: Y(p.y) + 4, 'text-anchor': right ? 'end' : 'start', class: 'ink' }, svg).textContent = p.label; }
     });
     points.forEach((p) => {
-      const c = el('circle', { cx: X(p.x), cy: Y(p.y), r: 6, fill: p.color, stroke: '#fff', 'stroke-width': 2 }, svg);
+      const c = el('circle', { cx: X(p.x), cy: Y(p.y), r: 6, fill: p.color, stroke: color('panel'), 'stroke-width': 2 }, svg);
       const h = el('circle', { cx: X(p.x), cy: Y(p.y), r: 14, fill: 'transparent' }, svg);
       h.addEventListener('mousemove', (e) => showTip(p.tip, e));
       h.addEventListener('mouseleave', hideTip);
@@ -139,12 +142,12 @@
     });
     rows.forEach((r, i) => {
       const y = m.t + i * rowH + 8;
-      el('text', { x: m.l - 10, y: y + 13, 'text-anchor': 'end', style: 'fill:#191919' }, svg).textContent = r.label;
+      el('text', { x: m.l - 10, y: y + 13, 'text-anchor': 'end', class: 'ink', style: 'font-weight:600' }, svg).textContent = r.label;
       const x0 = X(0), x1 = X(r.value);
       const neg = r.value < 0;
       const w = Math.max(2, Math.abs(x1 - x0));
-      el('rect', { x: neg ? x1 : x0, y, width: w, height: 18, rx: 4, fill: neg ? '#ec4647' : '#257de0' }, svg);
-      el('text', { x: neg ? x1 - 6 : x0 + w + 6, y: y + 13, 'text-anchor': neg ? 'end' : 'start', style: 'fill:#191919;font-weight:600' }, svg).textContent = (r.value > 0 ? '+' : '') + r.value.toFixed(2);
+      el('rect', { x: neg ? x1 : x0, y, width: w, height: 18, rx: 4, fill: neg ? color('neg') : color('a') }, svg);
+      el('text', { x: neg ? x1 - 6 : x0 + w + 6, y: y + 13, 'text-anchor': neg ? 'end' : 'start', class: 'ink', style: 'font-weight:650' }, svg).textContent = (r.value > 0 ? '+' : '') + r.value.toFixed(2);
       const h = el('rect', { x: m.l, y: y - 6, width: W - m.l - m.r, height: rowH - 2, fill: 'transparent' }, svg);
       h.addEventListener('mousemove', (e) => showTip(`<b>${r.label}</b><br>${r.note}`, e));
       h.addEventListener('mouseleave', hideTip);
@@ -152,5 +155,5 @@
     container.appendChild(svg);
   }
 
-  root.Charts = { lineChart, quadrant, diverging, legend, COLORS, showTip, hideTip };
+  root.Charts = { lineChart, quadrant, diverging, legend, color, showTip, hideTip };
 })(window);

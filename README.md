@@ -22,6 +22,10 @@ The demo runs on a fictional company, Acme Corp, moving its AI support agent (Ac
 | 10. Value messaging | Value drivers, differentiation map, pricing battlecards per competitor, pricing-page copy and an objection library |
 | 11. Executive export | An 11-sheet .xlsx: one-page summary with the decision requested, alternatives, packaging, benchmark, live-formula scenarios, tier economics, customer impact, messaging, feedback, evidence log and decision log |
 
+## Design
+
+Pricing Lab shares the GTM Simulator's design system: the same tokens, type (Instrument Sans), sidebar with verb hints, panels, chips, score tints, light and dark themes, project ribbon and product tour. Tiers use the simulator's variant colors (blue, green, violet).
+
 ## How it is built
 
 Plain HTML, CSS and JavaScript with no build step, so it runs on GitHub Pages.
