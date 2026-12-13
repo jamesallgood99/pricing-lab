@@ -15,8 +15,8 @@
     const acmeCost = (r) => { const t = r <= 800 ? D.tiers[0] : r <= 5000 ? D.tiers[1] : D.tiers[2]; return { tier: t.name, cost: t.platformFee + Math.max(0, r - t.included) * t.overage }; };
     const benchmark = D.sizes.map((sz) => {
       const a = acmeCost(sz.resolutions);
-      const rows = [{ name: `Acme Assist (${a.tier})`, monthly: a.cost, us: true }].concat(D.competitors.map((c) => ({ name: c.name, monthly: c.cost(sz.resolutions), confidence: c.confidence })));
-      rows.forEach((r) => { r.perUnit = r.monthly / sz.resolutions; });
+      const rows = [{ name: `Acme Assist (${a.tier})`, monthly: a.cost, us: true }].concat(D.competitors.map((c) => { const gap = c.unavailable && c.unavailable[sz.name]; return { name: c.name, monthly: gap ? null : c.cost(sz.resolutions), gap: gap || null, gapNote: gap && c.unavailableNote ? c.unavailableNote[gap] || null : null, confidence: c.confidence }; }));
+      rows.forEach((r) => { r.perUnit = r.monthly == null ? null : r.monthly / sz.resolutions; });
       return { size: sz, rows };
     });
     const economics = D.economics.map((t) => E.tierEconomics({ ...t, discount: Math.min(0.9, t.discount * s.econ.discount), annualChurn: t.annualChurn * s.econ.churn, cac: t.cac * s.econ.cac, costToServe: t.costToServe * s.econ.aiCost }));

@@ -123,9 +123,9 @@
       <p class="small" style="margin:0 0 8px">${c.tiers.map((t) => `<b>${t.name}:</b> ${esc(t.price)}`).join('<br>')}</p>
       <span class="pill ${c.confidence === 'High' ? 'good' : c.confidence === 'Medium' ? 'warn' : 'bad'}">${c.confidence} confidence</span>
       <p class="small muted" style="margin:8px 0 0">${c.source} · captured ${c.captured}</p></div>`).join('')}</div>
-    <div class="card"><h2>Normalized monthly cost</h2><p class="card-sub">Same workload for every vendor. Lower cost per resolution is not automatically better; see the differentiation map in Value messaging.</p>
+    <div class="card"><h2>Normalized monthly cost</h2><p class="card-sub">Same workload for every vendor. "??? Unknown" means no public price and nothing seen in deals yet; N/A means the vendor does not sell at that size. Lower cost per resolution is not automatically better; see the differentiation map in Value messaging.</p>
     <div class="table-wrap"><table><thead><tr><th>Vendor</th>${m.benchmark.map((b) => `<th class="num">${b.size.name} · ${b.size.resolutions.toLocaleString()}/mo</th>`).join('')}</tr></thead><tbody>
-    ${m.benchmark[0].rows.map((r, i) => `<tr${r.us ? ' style="background:var(--a-soft)"' : ''}><td><b>${esc(r.us ? 'Acme Assist' : r.name)}</b>${r.confidence === 'Low' ? ' <span class="pill bad">estimate</span>' : ''}</td>${m.benchmark.map((b) => `<td class="num">${money(b.rows[i].monthly)}<br><span class="small muted">${money(b.rows[i].perUnit, 2)} / resolution${b.rows[i].us ? ' · ' + b.rows[i].name.match(/\((.*)\)/)[1] : ''}</span></td>`).join('')}</tr>`).join('')}
+    ${m.benchmark[0].rows.map((r, i) => `<tr${r.us ? ' style="background:var(--a-soft)"' : ''}><td><b>${esc(r.us ? 'Acme Assist' : r.name)}</b>${r.confidence === 'Low' ? ' <span class="pill bad">estimate</span>' : ''}</td>${m.benchmark.map((b) => { const c = b.rows[i]; return c.gap ? `<td class="num"><span class="pill ${c.gap === 'N/A' ? '' : 'warn'}">${c.gap === 'Unknown' ? '??? Unknown' : c.gap}</span><br><span class="small muted">${esc(c.gapNote || 'No public price; nothing seen in deals')}</span></td>` : `<td class="num">${money(c.monthly)}<br><span class="small muted">${money(c.perUnit, 2)} / resolution${c.us ? ' · ' + c.name.match(/\((.*)\)/)[1] : ''}</span></td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div></div>`;
 
   pages.model = (m) => {

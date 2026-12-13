@@ -73,13 +73,15 @@
   ];
 
   const competitors = [
-    { name: 'Brightline', metric: 'Per resolution', source: 'Pricing page', captured: '2026-11-20', confidence: 'High',
-      tiers: [{ name: 'Pay as you go', price: '$0.95 per resolution + $55 per seat' }],
+    { name: 'Brightline', metric: 'Per resolution', source: 'Pricing page (enterprise rate only)', captured: '2026-11-20', confidence: 'High',
+      tiers: [{ name: 'Enterprise', price: '$0.95 per resolution + $55 per seat' }, { name: 'Starter and Growth', price: 'Quote only; no deals seen at this size' }],
+      unavailable: { Small: 'Unknown', Mid: 'Unknown' },
       cost: (r) => 0.95 * r + 55 * Math.ceil(r / 600), valueUnitCompare: 'resolution' },
     { name: 'Nimbus Desk', metric: 'Per seat with included AI', source: 'Packaging sheet from prospect', captured: '2026-09-30', confidence: 'Medium',
       tiers: [{ name: 'Growth', price: '$89 per seat, 10 AI resolutions per seat' }],
       cost: (r) => { const seats = Math.ceil(r / 400); return 89 * seats + Math.max(0, r - seats * 10) * 1.75; }, valueUnitCompare: 'resolution' },
     { name: 'Corvo AI', metric: 'Credits', source: 'Win/loss interviews (estimated range)', captured: '2026-10-15', confidence: 'Low',
+      unavailable: { Small: 'N/A' }, unavailableNote: { 'N/A': 'Does not sell below 1,000 resolutions a month' },
       tiers: [{ name: 'Enterprise', price: 'Contact sales; est. $1.10 to $1.40 per resolution in credits' }],
       cost: (r) => 1.25 * r + 400, valueUnitCompare: 'resolution' }
   ];

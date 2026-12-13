@@ -120,7 +120,7 @@
     m.benchmark[0].rows.forEach((r, i) => {
       const low = r.confidence === 'Low';
       const st = (z) => ({ t: 'n', z, s: low ? S.lowConf : S.cell });
-      bm.push([{ v: r.us ? 'Acme Assist (proposed)' : r.name, s: low ? S.lowConf : S.label }, ...m.benchmark.flatMap((b) => [{ v: Math.round(b.rows[i].monthly), ...st(USD) }, { v: b.rows[i].perUnit, ...st(USD2) }]), { v: r.us ? 'Own pricing' : r.confidence, s: low ? S.lowConf : S.cell }]);
+      bm.push([{ v: r.us ? 'Acme Assist (proposed)' : r.name, s: low ? S.lowConf : S.label }, ...m.benchmark.flatMap((b) => { const c = b.rows[i]; return c.gap ? [{ v: c.gap === 'Unknown' ? '??? Unknown' : c.gap, s: S.lowConf }, { v: c.gapNote || 'No public price', s: S.lowConf }] : [{ v: Math.round(c.monthly), ...st(USD) }, { v: c.perUnit, ...st(USD2) }]; }), { v: r.us ? 'Own pricing' : r.confidence, s: low ? S.lowConf : S.cell }]);
     });
     bm.push([], [H('Competitor'), H('Value metric'), H('Published pricing'), H('Source'), H('Captured'), H('Confidence')]);
     D.competitors.forEach((c) => bm.push([L(c.name), c.metric, c.tiers.map((t) => `${t.name}: ${t.price}`).join('; '), c.source, c.captured, { v: c.confidence, s: c.confidence === 'Low' ? S.lowConf : S.cell }]));
