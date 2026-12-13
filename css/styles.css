@@ -256,3 +256,51 @@ td.mtd { padding: 3px 3px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media print { .ja-ribbon, .sidebar { display: none; } .shell { display: block; } }
+
+/* ---------- Pricing page mockup (fixed light palette so the PNG looks the same in any theme) ---------- */
+.pp-stage { background: var(--panel-2); border-radius: var(--radius-lg); padding: 20px; overflow-x: auto; box-shadow: var(--shadow); }
+.pp { --pp-ink: #101828; --pp-ink-2: #475467; --pp-ink-3: #667085; --pp-line: #eaecf0; --pp-soft: #f9fafb; width: 1200px; margin: 0 auto; background: #fff; color: var(--pp-ink); font-family: var(--font); border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(16, 24, 40, .08); }
+.pp-nav { display: flex; align-items: center; gap: 32px; padding: 20px 48px; border-bottom: 1px solid var(--pp-line); font-size: 14px; }
+.pp-logo { white-space: nowrap; display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 17px; }
+.pp-logo-mark { width: 22px; height: 22px; border-radius: 6px; background: var(--pp-brand); box-shadow: inset -7px -7px 0 rgba(255, 255, 255, .28); }
+.pp-nav nav { display: flex; gap: 26px; color: var(--pp-ink-2); }
+.pp-nav nav .on { color: var(--pp-ink); font-weight: 600; }
+.pp-nav-cta { white-space: nowrap; margin-left: auto; font-weight: 600; border: 1px solid var(--pp-line); padding: 8px 14px; border-radius: 8px; }
+.pp-hero { text-align: center; padding: 56px 48px 32px; }
+.pp-hero h1 { font-size: 42px; letter-spacing: -0.025em; line-height: 1.1; max-width: 20ch; margin: 0 auto; }
+.pp-hero p { color: var(--pp-ink-2); font-size: 17px; max-width: 58ch; margin: 14px auto 0; line-height: 1.5; }
+.pp-billing { display: inline-flex; gap: 4px; margin-top: 26px; background: var(--pp-soft); border: 1px solid var(--pp-line); padding: 4px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--pp-ink-2); }
+.pp-billing span { white-space: nowrap; padding: 7px 16px; border-radius: 7px; }
+.pp-billing span.on { background: #fff; color: var(--pp-ink); box-shadow: 0 1px 2px rgba(16, 24, 40, .1); }
+.pp-billing em { font-style: normal; color: var(--pp-brand); font-size: 12px; margin-left: 4px; }
+.pp-plans { display: grid; gap: 20px; padding: 8px 48px 0; align-items: stretch; }
+.pp-plan { position: relative; border: 1px solid var(--pp-line); border-radius: 14px; padding: 28px 26px 24px; display: flex; flex-direction: column; background: #fff; }
+.pp-plan.popular { border: 2px solid var(--pp-brand); box-shadow: 0 12px 32px -12px rgba(16, 24, 40, .25); }
+.pp-badge { white-space: nowrap; position: absolute; top: -13px; left: 26px; background: var(--pp-brand); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; }
+.pp-plan h2 { font-size: 20px; }
+.pp-tag { color: var(--pp-ink-2); font-size: 14px; margin-top: 6px; min-height: 40px; line-height: 1.45; }
+.pp-price { display: flex; align-items: baseline; gap: 6px; margin-top: 18px; }
+.pp-price b { font-size: 44px; letter-spacing: -0.03em; line-height: 1; }
+.pp-price span { color: var(--pp-ink-3); font-size: 14px; }
+.pp-billed { color: var(--pp-ink-3); font-size: 13px; margin-top: 6px; }
+.pp-meter { margin-top: 18px; padding: 12px 14px; background: var(--pp-soft); border-radius: 10px; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.pp-cta { display: block; text-align: center; margin-top: 18px; padding: 12px; border-radius: 10px; font-weight: 700; font-size: 15px; border: 1px solid var(--pp-line); }
+.pp-cta.solid { background: var(--pp-brand); border-color: var(--pp-brand); color: #fff; }
+.pp-proof { color: var(--pp-ink-3); font-size: 13px; margin-top: 16px; line-height: 1.45; }
+.pp-note { text-align: center; color: var(--pp-ink-2); font-size: 14px; padding: 22px 48px 0; max-width: 80ch; margin: 0 auto; }
+.pp-compare { padding: 44px 48px 8px; }
+.pp-compare h2 { font-size: 26px; letter-spacing: -0.02em; margin-bottom: 14px; }
+.pp-compare table { width: 100%; border-collapse: collapse; font-size: 14.5px; table-layout: fixed; }
+.pp-compare th { font-size: 16px; color: var(--pp-ink); text-align: center; padding: 14px 12px; border-bottom: 1px solid var(--pp-line); }
+.pp-compare th:first-child, .pp-compare td:first-child { text-align: left; width: 34%; }
+.pp-compare td { text-align: center; padding: 13px 12px; border-bottom: 1px solid var(--pp-line); color: var(--pp-ink); vertical-align: middle; }
+.pp-compare .popular { background: color-mix(in srgb, var(--pp-brand) 6%, white); }
+.pp-compare tr.pp-group td { font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--pp-ink-3); background: var(--pp-soft); padding-top: 16px; }
+.pp-check { width: 20px; height: 20px; vertical-align: middle; }
+.pp-check circle { fill: var(--pp-brand); }
+.pp-dash { color: #c4c9d2; font-size: 18px; }
+.pp-foot { color: var(--pp-ink-3); font-size: 12px; text-align: center; padding: 28px 48px 32px; }
+.pp-controls { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+.swatches { display: inline-flex; gap: 6px; }
+.swatches button { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
+.swatches button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--ink); }

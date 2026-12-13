@@ -20,7 +20,8 @@ The demo runs on a fictional company, Acme Corp, moving its AI support agent (Ac
 | 8. Discovery | Bang-for-buck ranking of built and proposed features (value vs. effort), usage-to-value, interview guide, budget and procurement map, hypothesis tracker |
 | 9. Feedback and sentiment | Pricing reactions from sales, finance, prospects, CAB members and customers (Gong, Granola, Slack, surveys), scored and grouped by theme, with audience-gap alerts |
 | 10. Value messaging | Value drivers, differentiation map, pricing battlecards per competitor, pricing-page copy and an objection library |
-| 11. Executive export | An 11-sheet .xlsx: one-page summary with the decision requested, alternatives, packaging, benchmark, live-formula scenarios, tier economics, customer impact, messaging, feedback, evidence log and decision log |
+| 11. Pricing page | A customer-facing pricing page mockup built from the recommended model, tier prices and packaging, with a feature comparison table, billing toggle and accent color; downloads as a 2x PNG for leadership decks or creative briefs |
+| 12. Executive export | An 11-sheet .xlsx: one-page summary with the decision requested, alternatives, packaging, benchmark, live-formula scenarios, tier economics, customer impact, messaging, feedback, evidence log and decision log |
 
 ## Design
 
@@ -34,6 +35,7 @@ Plain HTML, CSS and JavaScript with no build step, so it runs on GitHub Pages.
 - `js/model.js`: computes the whole workspace from inputs; shared by the UI and the export
 - `js/data.js`: the fictional Acme Corp demo data
 - `js/app.js`, `js/charts.js`: the tabbed UI and small SVG charts
+- `js/pricing-page.js`: the pricing page mockup and its PNG export (via [html-to-image](https://github.com/bubkoo/html-to-image))
 - `js/export.js`: the executive workbook, built with [xlsx-js-style](https://github.com/gitbrent/xlsx-js-style)
 
 In the demo, document extraction, sentiment and the Gong and Granola feeds run on seeded data and simple rules. In a production version those steps would call an LLM with source-linked extraction, and connect to Gong, Granola, product analytics, the CRM, the Competitive Intel Tracker and the win/loss engine.

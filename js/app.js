@@ -15,11 +15,12 @@
     profile: { ...D.modelProfile },
     econ: { discount: 1, churn: 1, cac: 1, aiCost: 1 },
     vwTier: 'Pro',
-    feedbackAudience: 'All'
+    feedbackAudience: 'All',
+    pp: { billing: 'annual', compare: true, brand: '#2e6be6' }
   };
   let state = load();
   function load() {
-    try { const s = JSON.parse(localStorage.getItem('pricing-lab-state')); if (s && s.intake) return { ...DEFAULT, ...s }; } catch (e) { /* storage unavailable */ }
+    try { const s = JSON.parse(localStorage.getItem('pricing-lab-state')); if (s && s.intake) return { ...JSON.parse(JSON.stringify(DEFAULT)), ...s, pp: { ...DEFAULT.pp, ...(s.pp || {}) } }; } catch (e) { /* storage unavailable */ }
     return JSON.parse(JSON.stringify(DEFAULT));
   }
   function save() { try { localStorage.setItem('pricing-lab-state', JSON.stringify(state)); } catch (e) { /* ignore */ } }
@@ -39,6 +40,7 @@
     feedback: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z',
     messaging: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z',
     export: 'M12 4v11m0 0-4-4m4 4 4-4M4 20h16',
+    pricingpage: 'M3 5h18v14H3zM3 9h18M8 13h3M13 13h3M8 16h3M13 16h3',
     github: 'M9 19c-4 1.3-4-2-6-2.5m12 5v-3.5a3 3 0 0 0-.9-2.4c3-.3 6-1.5 6-6.6a5.2 5.2 0 0 0-1.4-3.6 4.8 4.8 0 0 0-.1-3.6s-1.1-.3-3.6 1.4a12.4 12.4 0 0 0-6.5 0C6 .8 4.9 1.1 4.9 1.1a4.8 4.8 0 0 0-.1 3.6 5.2 5.2 0 0 0-1.4 3.6c0 5.1 3 6.3 6 6.6a3 3 0 0 0-.9 2.4V22'
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
@@ -46,7 +48,7 @@
     { group: 'Start', items: [{ id: 'diagnose', name: 'Diagnose', hint: 'start here' }, { id: 'documents', name: 'Documents', hint: 'triangulate' }, { id: 'competitors', name: 'Competitors', hint: 'benchmark' }] },
     { group: 'Decide', items: [{ id: 'model', name: 'Model', hint: 'recommend' }, { id: 'wtp', name: 'Willingness to pay', hint: 'survey' }, { id: 'packaging', name: 'Packaging', hint: 'tiers' }, { id: 'economics', name: 'Economics', hint: 'payback' }] },
     { group: 'Research', items: [{ id: 'discovery', name: 'Discovery', hint: 'bang for buck' }, { id: 'feedback', name: 'Feedback', hint: 'sentiment' }] },
-    { group: 'Ship', items: [{ id: 'messaging', name: 'Messaging', hint: 'value' }, { id: 'export', name: 'Export', hint: '.xlsx' }] }
+    { group: 'Ship', items: [{ id: 'messaging', name: 'Messaging', hint: 'value' }, { id: 'pricingpage', name: 'Pricing page', hint: 'mockup' }, { id: 'export', name: 'Export', hint: '.xlsx' }] }
   ];
   const TIER_VARS = ['a', 'b', 'c'];
   const vc = (i) => `--vc:var(--${TIER_VARS[i % 3]});--vsoft:var(--${TIER_VARS[i % 3]}-soft)`;
@@ -237,6 +239,20 @@
       <div class="card"><h2>Objection library</h2>${mp.objections.map((o) => `<p style="margin:0 0 10px"><b>"${esc(o.objection)}"</b><br><span class="small">${esc(o.response)}</span></p>`).join('')}</div></div>`;
   };
 
+  const BRANDS = [['#2e6be6', 'Blue'], ['#11a07a', 'Green'], ['#7b5cf0', 'Violet'], ['#d0612f', 'Orange'], ['#17233a', 'Ink']];
+  pages.pricingpage = (m) => {
+    const o = state.pp;
+    const pngBtn = `<button class="btn" data-png><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01"/></svg>Download PNG</button>`;
+    return head('Pricing page mockup', `A customer-facing pricing page built from the recommended model, ${esc(m.top.name.toLowerCase())}, plus the tier prices and packaging matrix. Download it as a PNG for the leadership deck or as a brief for creative.`, pngBtn) +
+      `<div class="card"><div class="pp-controls">
+        <div class="tabs" role="tablist" aria-label="Billing">${['annual', 'monthly'].map((b) => `<button role="tab" data-ppbilling="${b}" aria-selected="${o.billing === b}">${b === 'annual' ? 'Annual billing' : 'Monthly billing'}</button>`).join('')}</div>
+        <label class="toggle"><input type="checkbox" data-ppcompare ${o.compare ? 'checked' : ''}> Feature comparison table</label>
+        <span class="toggle">Accent <span class="swatches">${BRANDS.map(([c, n]) => `<button style="background:${c}" data-ppbrand="${c}" aria-label="${n}" aria-pressed="${o.brand === c}"></button>`).join('')}</span></span>
+        <span class="small muted" style="margin-left:auto">Monthly prices round the recommended annual price to end in 9; monthly billing adds 20%.</span>
+      </div></div>
+      <div class="pp-stage">${window.PricingPage.render(m, D, o)}</div>`;
+  };
+
   pages.export = (m) => {
     const sheets = window.Exporter.sheetList(m);
     return head('Executive export', 'One workbook a CFO, CRO or CEO can read in five minutes and audit in thirty. The first sheet answers what to charge, why, and what happens; every later sheet is the evidence.') +
@@ -260,6 +276,15 @@
     document.querySelectorAll('[data-profile],[data-econ]').forEach((n) => n.addEventListener('input', () => { n.nextElementSibling.textContent = n.dataset.econ ? Math.round(n.value * 100) + '%' : Math.round(n.value * 100); }));
     document.querySelectorAll('[data-econ]').forEach((n) => n.addEventListener('change', () => { state.econ[n.dataset.econ] = +n.value; save(); render(); }));
     document.querySelectorAll('[data-vw]').forEach((n) => n.addEventListener('click', () => { state.vwTier = n.dataset.vw; save(); render(); }));
+    document.querySelectorAll('[data-ppbilling]').forEach((b) => b.addEventListener('click', () => { state.pp.billing = b.dataset.ppbilling; save(); render(); }));
+    document.querySelectorAll('[data-ppbrand]').forEach((b) => b.addEventListener('click', () => { state.pp.brand = b.dataset.ppbrand; save(); render(); }));
+    const ppc = $('[data-ppcompare]'); if (ppc) ppc.addEventListener('change', () => { state.pp.compare = ppc.checked; save(); render(); });
+    const png = $('[data-png]'); if (png) png.addEventListener('click', async () => {
+      png.disabled = true; const label = png.innerHTML; png.textContent = 'Rendering…';
+      try { await window.PricingPage.exportPng($('#pp-artboard'), `${D.company.product.replace(/\s+/g, '-')}-pricing-page.png`); }
+      catch (e) { alert(e.message); }
+      finally { png.disabled = false; png.innerHTML = label; }
+    });
     const af = $('#aud-filter'); if (af) af.addEventListener('change', () => { state.feedbackAudience = af.value; save(); render(); });
     const ex = $('#extract'); if (ex) ex.addEventListener('click', () => {
       const r = E.extractFromText($('#paste').value);
