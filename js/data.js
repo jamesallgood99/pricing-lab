@@ -62,8 +62,8 @@
       fields: { value: 'Lower cost per ticket', unit: 'Agent seats' },
       extracted: ['14 features mapped to 5 benefits', 'Still frames packaging around seats', 'Analytics and QA tied to the Ops Manager persona'] },
     { id: 'd4', type: 'Competitor', title: 'Brightline pricing page (captured)', date: '2026-11-20',
-      fields: { unit: 'Automated resolutions', alternativeCost: '$0.95 per resolution' },
-      extracted: ['$0.95 per resolution, no allowance', 'Seats sold separately at $55'] },
+      fields: { unit: 'Automated resolutions', alternativeCost: '$0.89 to $0.99 per resolution' },
+      extracted: ['Starter $0.99, Growth $0.89 per resolution, no allowance', 'Seats sold separately at $55', 'Enterprise is contact sales'] },
     { id: 'd5', type: 'Competitor', title: 'Nimbus Desk packaging sheet', date: '2026-09-30',
       fields: { unit: 'Agent seats', alternativeCost: '$89 per seat with 10 AI resolutions per seat' },
       extracted: ['$89 per seat per month', '10 AI resolutions per seat included, $1.75 overage'] },
@@ -73,10 +73,10 @@
   ];
 
   const competitors = [
-    { name: 'Brightline', metric: 'Per resolution', source: 'Pricing page (enterprise rate only)', captured: '2026-11-20', confidence: 'High',
-      tiers: [{ name: 'Enterprise', price: '$0.95 per resolution + $55 per seat' }, { name: 'Starter and Growth', price: 'Quote only; no deals seen at this size' }],
-      unavailable: { Small: 'Unknown', Mid: 'Unknown' },
-      cost: (r) => 0.95 * r + 55 * Math.ceil(r / 600), valueUnitCompare: 'resolution' },
+    { name: 'Brightline', metric: 'Per resolution', source: 'Pricing page (Starter and Growth published)', captured: '2026-11-20', confidence: 'High',
+      tiers: [{ name: 'Starter', price: '$0.99 per resolution + $55 per seat' }, { name: 'Growth', price: '$0.89 per resolution + $55 per seat' }, { name: 'Enterprise', price: 'Contact sales; no deals seen at this size' }],
+      unavailable: { Large: 'Unknown' },
+      cost: (r) => (r <= 1000 ? 0.99 : 0.89) * r + 55 * Math.ceil(r / 600), valueUnitCompare: 'resolution' },
     { name: 'Nimbus Desk', metric: 'Per seat with included AI', source: 'Packaging sheet from prospect', captured: '2026-09-30', confidence: 'Medium',
       tiers: [{ name: 'Growth', price: '$89 per seat, 10 AI resolutions per seat' }],
       cost: (r) => { const seats = Math.ceil(r / 400); return 89 * seats + Math.max(0, r - seats * 10) * 1.75; }, valueUnitCompare: 'resolution' },
